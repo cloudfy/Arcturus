@@ -26,9 +26,6 @@
 		<None Include="..\Arcturus.SmartEnums.CodeGenerator\bin\$(Configuration)\netstandard2.0\Arcturus.SmartEnums.CodeGenerator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
 	</ItemGroup>
 
-	<ItemGroup>
-		<PackageReference Update="Microsoft.SourceLink.GitHub" Version="10.0.401" />
-	</ItemGroup>
 
 
 </Project>
