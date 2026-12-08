@@ -4,6 +4,7 @@
 		<OutputType>Library</OutputType>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<IsPackable>false</IsPackable>
+		<TargetFramework>net11.0</TargetFramework>
 	</PropertyGroup>
 
 
