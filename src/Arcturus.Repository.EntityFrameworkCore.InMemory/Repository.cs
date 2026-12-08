@@ -160,7 +160,7 @@ public class Repository<T, TKey>(
         ISpecification<T, TResult> specification
         , bool tracking = false)
     {
-        var exec = new SqlSpecificationEvaluator<T>((Specification<T, TResult>)specification);
+        var exec = new SqlSpecificationEvaluator<T>(specification);
         var set = _context.Set<T>().AsQueryable();
         if (tracking)
             set = set.AsTracking();

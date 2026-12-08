@@ -1,4 +1,5 @@
-﻿using Arcturus.Repository.Specification;
+﻿using Arcturus.Repository.Abstracts;
+using Arcturus.Repository.Specification;
 
 /// <summary>
 /// Demonstrates the fixed Include/ThenInclude/AndInclude chaining functionality.
@@ -7,12 +8,14 @@
 public class SpecificationIncludeChainingExamples
 {
     // Sample entity classes for demonstration
-    public class Application
+    public class Application : IEntity<Guid>
     {
         public int Id { get; set; }
         public ICollection<Credential> Credentials { get; set; } = [];
         public ICollection<AllowedScope> AllowedScopes { get; set; } = [];
         public Environment? Environment { get; set; }
+
+        Guid IEntity<Guid>.Id { get; }
     }
 
     public class Credential
@@ -81,7 +84,6 @@ public class SpecificationIncludeChainingExamples
     public static Specification<Application> Example2_ObjectThenCollection()
     {
         var appSpecification = new Specification<Application>();
-
         // This now works! Previously the second Include would break the chain.
         return appSpecification
             .Include(app => app.Environment)                // Object at root
@@ -89,6 +91,23 @@ public class SpecificationIncludeChainingExamples
                 .ThenInclude(scope => scope.Resource)
             .Specification;           // Object nested under AllowedScopes
     }
+
+    public static void Example3_Projection()
+    {
+        var appSpecification = new Specification<Application>();
+        // Example of projecting to a DTO or anonymous type
+        var projectedSpec = appSpecification
+            .Include(app => app.AllowedScopes)
+                .ThenInclude(scope => scope.Resource)
+            .Specification.WithProjection(_ => new EnvDto(_.Environment.Name) );
+
+        IRepository<Application, Guid> repository;
+
+        //var selection = repository.FindOne(projectedSpec);
+        // The projectedSpec can now be used to fetch data with the specified includes and projection.
+    }
+
+    public record EnvDto(string Name);
 }
 
 

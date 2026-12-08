@@ -8,6 +8,7 @@ public static class SpecificationExtensions
     /// <summary>
     /// Limits the number of entities returned by the specification.
     /// </summary>
+    /// <param name="spec">The specification to which the filtering condition will be added.</param>
     /// <param name="take">The maximum number of entities to return. Must be greater than or equal to zero.</param>
     /// <returns>The updated specification with the limit applied.</returns>
     public static Specification<T> Take<T>(this Specification<T> spec, int take)
@@ -113,13 +114,14 @@ public static class SpecificationExtensions
             => (Specification<T, R>)spec.InnerWithIgnoreQueryFilters(value);
 
     /// <summary>
-    /// Converts <paramref name="source"/> to a projectable <see cref="ISpecification{TEntity, TResult}"/>.
+    /// Creates a projected copy of <paramref name="source"/>.
     /// </summary>
+    /// <remarks>Capture and pass the returned specification to a projected repository overload; the source is unchanged.</remarks>
     /// <typeparam name="T">Source type.</typeparam>
     /// <typeparam name="R">Target type.</typeparam>
     /// <param name="source">Source of <see cref="Specification{T}"/>.</param>
     /// <param name="selector">Expression to project.</param>
-    /// <returns><see cref="Specification{T, TResult}"/>.</returns>
+    /// <returns>A projected <see cref="Specification{T, TResult}"/> containing the source criteria.</returns>
     public static Specification<T, R> WithProjection<T, R>(
         this Specification<T> source
         , Expression<Func<T, R>> selector)
