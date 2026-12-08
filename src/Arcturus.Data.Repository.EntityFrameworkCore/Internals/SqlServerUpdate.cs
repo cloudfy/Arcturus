@@ -64,20 +64,60 @@ internal static class EfAddOrUpdateExtensions
             return await MergeOneSqlServer(set, value, predicate, updateColumns, cancellationToken);
         }
 
-#if NET10_0_OR_GREATER
-        // https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-10.0/breaking-changes#ExecuteUpdateAsync-lambda
-        throw new NotImplementedException("EF Core 10+ supports ExecuteUpdate with MERGE; implement provider-specific fast paths here.");
-#else
+        return await UpdateOrInsert(set, value, predicate, updateColumns, cancellationToken);
+    }
+
+    private static async Task<AddOrUpdateResult<T>> UpdateOrInsert<T>(
+        DbSet<T> set,
+        T value,
+        Expression<Func<T, bool>> predicate,
+        Expression<Func<T, object>>? updateColumns,
+        CancellationToken cancellationToken)
+        where T : class
+    {
+        var ctx = set.GetDbContext();
+
         // GENERIC PATH: ExecuteUpdate → Insert
         var et = set.EntityType();
-        var updateExpr = BuildSetPropertyCalls(value, et, updateColumns);
-        var updated = await set.Where(predicate).ExecuteUpdateAsync(updateExpr, cancellationToken);
+        var props = updateColumns is null
+            ? et.GetProperties().Where(p => !p.IsKey() && !p.IsStoreGenerated()).ToList()
+            : ExtractPropertiesFromSelector(et, updateColumns);
+
+        if (props.Count == 0)
+        {
+            await set.AddAsync(value, cancellationToken);
+            await ctx.SaveChangesAsync(cancellationToken);
+            return new AddOrUpdateResult<T>(Updated: false, RowsAffected: 1, InsertedEntity: value);
+        }
+
+        var updated = await set.Where(predicate).ExecuteUpdateAsync(setters =>
+        {
+            foreach (var p in props)
+            {
+                var pi = p.PropertyInfo!;
+                var setPropOpen = setters.GetType().GetMethods()
+                    .Single(m => m.Name == "SetProperty" && m.GetParameters().Length == 2);
+                var setProp = setPropOpen.MakeGenericMethod(pi.PropertyType);
+
+                var entityParam = Expression.Parameter(typeof(T), "entity");
+                var propertyAccess = Expression.Lambda(
+                    Expression.Property(entityParam, pi),
+                    entityParam);
+
+                var valueParam = Expression.Parameter(typeof(T), "entity");
+                var valueExpression = Expression.Lambda(
+                    Expression.Constant(pi.GetValue(value), pi.PropertyType),
+                    valueParam);
+
+                setProp.Invoke(setters, [propertyAccess, valueExpression]);
+            }
+
+        }, cancellationToken);
 
         if (updated > 0)
         {
             return new AddOrUpdateResult<T>(Updated: true, RowsAffected: updated, InsertedEntity: null);
         }
-#endif
 
         await set.AddAsync(value, cancellationToken);
         await ctx.SaveChangesAsync(cancellationToken);
@@ -105,8 +145,7 @@ internal static class EfAddOrUpdateExtensions
         // Try to extract simple equality members from the predicate: e => e.A == value.A && e.B == value.B
         if (!TryExtractEqualityMembers(et, predicate, out var matchProps))
         {
-            // fallback
-            return await AddOrUpdateInternal(set, value, predicate, updateColumns, cancellationToken);
+            return await UpdateOrInsert(set, value, predicate, updateColumns, cancellationToken);
         }
 
         // Determine updatable columns (default: non-key, non-store-generated)
@@ -308,40 +347,4 @@ OUTPUT $action;
     }
 
 
-#if NET10_0_OR_GREATER
-#else
-    // Build: set => set.SetProperty(x => x.Prop, x => value.Prop) for chosen columns
-    private static Expression<Func<SetPropertyCalls<T>, SetPropertyCalls<T>>> BuildSetPropertyCalls<T>(
-        T value,
-        IEntityType et,
-        Expression<Func<T, object>>? updateColumns)
-        where T : class
-    {
-        var props = updateColumns is null
-            ? et.GetProperties().Where(p => !p.IsKey() && !p.IsStoreGenerated()).ToList()
-            : ExtractPropertiesFromSelector(et, updateColumns);
-
-        var setParam = Expression.Parameter(typeof(SetPropertyCalls<T>), "set");
-        Expression body = setParam;
-
-        var setPropOpen = typeof(SetPropertyCalls<T>).GetMethods()
-            .Single(m => m.Name == nameof(SetPropertyCalls<T>.SetProperty) && m.GetParameters().Length == 2);
-
-        foreach (var p in props)
-        {
-            var pi = p.PropertyInfo!;
-            var setProp = setPropOpen.MakeGenericMethod(pi.PropertyType);
-
-            var eParam = Expression.Parameter(typeof(T), "e");
-            var left = Expression.Lambda(Expression.Property(eParam, pi), eParam);
-
-            var constVal = Expression.Constant(pi.GetValue(value), pi.PropertyType);
-            var right = Expression.Lambda(constVal, eParam);
-
-            body = Expression.Call(setProp, body, Expression.Quote(left), Expression.Quote(right));
-        }
-
-        return Expression.Lambda<Func<SetPropertyCalls<T>, SetPropertyCalls<T>>>(body, setParam);
-    }
-#endif
 }
