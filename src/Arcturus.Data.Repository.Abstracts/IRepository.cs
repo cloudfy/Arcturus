@@ -169,9 +169,8 @@ public interface IRepository<T, TKey>
     /// tracking; otherwise, <see langword="false"/>.</param>
     /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     /// <typeparam name="TResult">The type of the result to project the entity to.</typeparam>
-    /// <returns>A task that represents the asynchronous operation. The task result contains the projected entity  of type
-    /// <typeparamref name="T"/>, or <see langword="null"/> if no entity matches the predicate.</returns>
-    /// <exception cref="NotImplementedException" />
+    /// <returns>A task containing the projected result, or the default value if no entity matches.</returns>
+    /// <exception cref="InvalidOperationException">The specification has no projection, or multiple entities match.</exception>
     Task<TResult?> FindOne<TResult>(
         ISpecification<T, TResult> specification
         , bool tracking = false
@@ -201,6 +200,7 @@ public interface IRepository<T, TKey>
     /// <remarks>This method is designed for scenarios where large result sets may be processed incrementally 
     /// using asynchronous enumeration. Ensure proper disposal of the enumerator to release resources.</remarks>
     /// <returns>An asynchronous stream of projected items that match the specified conditions.</returns>
+    /// <exception cref="InvalidOperationException">The specification has no projection.</exception>
     IAsyncEnumerable<TResult> FindMany<TResult>(
         ISpecification<T, TResult> specification
         , bool tracking = false);

@@ -18,28 +18,6 @@ internal sealed class SqlSpecificationEvaluator<TEntity>(
     : SpecificationEvaluator<TEntity>(specification)
     where TEntity : class
 {
-    public override IQueryable<TResult> Apply<TResult>(
-        IQueryable<TEntity> source)
-    {
-        var result = Apply(source);
-        if (Specification is ISpecification<TEntity, TResult> specificationWithOutput &&
-            specificationWithOutput.Projection is not null)
-        {
-            return result.Select(specificationWithOutput.Projection!);
-        }
-
-        //// Try to cast if TResult is TEntity or a base type/interface
-        //if (typeof(TResult).IsAssignableFrom(typeof(TEntity)))
-        //{
-        //    // This cast works if TResult is TEntity, or a base class/interface of TEntity
-        //    return (IQueryable<TResult>)result;
-        //}
-
-        throw new InvalidOperationException(
-            $"Cannot cast {typeof(TEntity)} to {typeof(TResult)} and no projection is specified."
-    );
-    }
-
     public override IQueryable<TEntity> Apply(
         IQueryable<TEntity> source)
     {
