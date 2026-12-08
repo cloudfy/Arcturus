@@ -1,4 +1,6 @@
 ﻿using Arcturus.EventBus.Middleware;
+using System;
+using System.Threading.Tasks;
 
 namespace Arcturus.EventBus.Sample;
 
