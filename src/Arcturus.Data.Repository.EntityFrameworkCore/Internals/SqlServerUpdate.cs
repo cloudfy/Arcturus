@@ -110,7 +110,7 @@ internal static class EfAddOrUpdateExtensions
         }
 
         // Determine updatable columns (default: non-key, non-store-generated)
-        var allProps = et.GetProperties().Where(p => p.IsColumnIncluded()).ToList();
+        var allProps = et.GetProperties().Where(p => p.IsColumnIncluded(et)).ToList();
         var updateProps = updateColumns is null
             ? allProps.Where(p => !p.IsKey() && !p.IsStoreGenerated()).ToList()
             : ExtractPropertiesFromSelector(et, updateColumns);
@@ -123,7 +123,7 @@ internal static class EfAddOrUpdateExtensions
         // Build parameter list in srcProps order
         var parameters = new List<SqlParameter>();
         string Bracket(string s) => $"[{s}]";
-        string Column(IProperty p) => Bracket(p.GetColumnName());
+        string Column(IProperty p) => Bracket(p.GetColumnName(et));
         var tAlias = "T";
         var sAlias = "S";
 
@@ -207,8 +207,9 @@ OUTPUT $action;
     private static IEntityType EntityType<T>(this DbSet<T> set) where T : class
         => set.GetService<ICurrentDbContext>().Context.Model.FindEntityType(typeof(T))!;
 
-    private static bool IsColumnIncluded(this IProperty p)
-        => p.GetColumnName(StoreObjectIdentifier.Table(p.DeclaringEntityType.GetTableName()!, p.DeclaringEntityType.GetSchema())) != null;
+    private static bool IsColumnIncluded(this IProperty p, IEntityType entityType)
+        => StoreObjectIdentifier.Create(entityType, StoreObjectType.Table) is { } tableIdentifier
+           && p.GetColumnName(tableIdentifier) != null;
 
     private static bool IsStoreGenerated(this IProperty p)
         => p.ValueGenerated == ValueGenerated.OnAdd
@@ -216,8 +217,11 @@ OUTPUT $action;
         || p.IsConcurrencyToken
         || p.GetComputedColumnSql() != null;
 
-    private static string GetColumnName(this IProperty p)
-        => p.GetColumnName(StoreObjectIdentifier.Table(p.DeclaringEntityType.GetTableName()!, p.DeclaringEntityType.GetSchema()))!;
+    private static string GetColumnName(this IProperty p, IEntityType entityType)
+        => StoreObjectIdentifier.Create(entityType, StoreObjectType.Table) is { } tableIdentifier
+           && p.GetColumnName(tableIdentifier) is { } columnName
+            ? columnName
+            : throw new InvalidOperationException($"Property '{p.Name}' is not mapped to a table column.");
 
     private static RelationalTypeMapping? FindRelationalTypeMapping(this IProperty p)
         => p.FindTypeMapping() as RelationalTypeMapping;
