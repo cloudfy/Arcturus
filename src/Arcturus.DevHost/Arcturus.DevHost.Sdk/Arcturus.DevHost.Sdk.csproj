@@ -47,7 +47,7 @@
 	  <None Update="Sdk\Sdk.targets" Pack="true" PackagePath="Sdk\Sdk.targets" />
 	</ItemGroup>
 	<ItemGroup>
-	  <PackageReference Update="Microsoft.SourceLink.GitHub" Version="11.0.100" />
+	  <PackageReference Update="Microsoft.SourceLink.GitHub" Version="11.0.101" />
 	</ItemGroup>
 
 
